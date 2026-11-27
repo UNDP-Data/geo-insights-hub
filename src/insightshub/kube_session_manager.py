@@ -134,13 +134,17 @@ class KubeMarimoManager:
             if sid not in active_sids:
                 del self._sessions[sid]
 
-    def get_user_sessions(self, user_email: str) -> List[KubeMarimoSession]:
+    def get_user_sessions(self, user_email: str = None) -> List[KubeMarimoSession]:
         """Returns sessions belonging strictly to the requested user."""
-        sanitized = sanitize_email_label(user_email)
-        return [
-            s for s in self._sessions.values()
-            if s.owner == sanitized
-        ]
+        if user_email:
+            sanitized = sanitize_email_label(user_email)
+            return [
+                s for s in self._sessions.values()
+                if s.owner == sanitized
+            ]
+        else:
+            return list(self._sessions.values())
+
 
     async def delete_session(self, session_id: str) -> None:
         """Deletes the Job, Service, and HTTPRoute for a session."""

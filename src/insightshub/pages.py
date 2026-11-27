@@ -336,6 +336,8 @@ async def app_settings(request: Request, response: Response) -> None:
 async def session_manager(request: Request, response: Response) -> None:
 
     async with standard_page(title="Session manager", request=request, response=response) as user:
+        is_adm = 'adm' in [e.split(':')[1] for e in user.groups if ':' in e]
+
         with ui.column().classes('w-full max-w-7xl mx-auto px-6 lg:px-8 gap-6 pb-12'):
 
             # Header Row
@@ -375,7 +377,11 @@ async def session_manager(request: Request, response: Response) -> None:
 
             def refresh_list():
                 list_container.clear()
-                user_sessions = manager.get_user_sessions(user.email)
+                if not is_adm:
+                    user_sessions = manager.get_user_sessions(user.email)
+                else:
+                    user_sessions = manager.get_user_sessions()
+
 
                 if not user_sessions:
                     with list_container:
@@ -449,12 +455,14 @@ async def session_manager(request: Request, response: Response) -> None:
 async def auth_bounce(action: str, rd: str, request: Request, response:Response, ):
     """Silently clears the cookie and redirects in a single network hop."""
 
-    # async with standard_page(title="bounce", request=request, response=response) as user:
-    # 2. Construct the auth proxy URL
-    target_host = settings.public_auth_url
-    final_url = f"{target_host}/{action}?rd={quote(rd, safe=':/%?=&')}"
-    # 3. Instantly redirect the browser (No UI is rendered)
-    return RedirectResponse(final_url)
+    async with standard_page(title="bounce", request=request, response=response) as user:
+        # 2. Construct the auth proxy URL
+        target_host = settings.public_auth_url
+        final_url = f"{target_host}/{action}?rd={quote(rd, safe=':/%?=&')}"
+        logger.info(final_url)
+
+        # 3. Instantly redirect the browser (No UI is rendered)
+        return RedirectResponse(final_url)
 
 #@ui.page('/datasets')
 
