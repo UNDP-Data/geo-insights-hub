@@ -86,24 +86,24 @@ class KubeMarimoManager:
         try:
             jobs = self.batch_v1.list_namespaced_job(
                 namespace=self.namespace,
-                label_selector="app=marimo-worker"
+                label_selector="app=marimo-worker",
             )
         except ApiException as e:
             logger.error(f"Failed to fetch jobs: {e}")
             return
 
-        active_sids = set()
+        new_sessions: Dict[str, KubeMarimoSession] = {}
 
         for job in jobs.items:
             labels = job.metadata.labels or {}
-            session_type = job.metadata.name.split('-')[-2] or 'UNK'
             annotations = job.metadata.annotations or {}
+            parts = job.metadata.name.split("-")
+            session_type = parts[-2] if len(parts) >= 2 else "UNK"
 
             session_id = labels.get("session") or job.metadata.name.replace("marimo-run-", "")
-            owner = labels.get("owner", "unknown")
-            active_sids.add(session_id)
+            raw_owner = annotations.get("marimo.io/owner-email")
+            owner = raw_owner.strip().lower() if raw_owner else labels.get("owner", "unknown")
 
-            # Determine Job lifecycle status
             status = "Pending"
             if job.status.active:
                 status = "Running"
@@ -112,11 +112,10 @@ class KubeMarimoManager:
             elif job.status.failed:
                 status = "Failed"
 
-            # Resolve notebook path and hostname from annotations if present
-            notebook_path = annotations.get("marimo.io/notebook-path", "notebook.py")
-            hostname = annotations.get("marimo.io/hostname", f"{session_id}.undpgeohub.org")
+            notebook_path = annotations.get("marimo.io/notebook-path", )
+            hostname = annotations.get("marimo.io/hostname", )
 
-            session = KubeMarimoSession(
+            new_sessions[session_id] = KubeMarimoSession(
                 session_id=session_id,
                 job_name=job.metadata.name,
                 owner=owner,
@@ -125,25 +124,28 @@ class KubeMarimoManager:
                 hostname=hostname,
                 created_at=job.metadata.creation_timestamp,
                 active_pods=job.status.active or 0,
-                session_type=session_type
+                session_type=session_type,
             )
-            self._sessions[session_id] = session
 
-        # Prune dead sessions that no longer exist in the cluster
-        for sid in list(self._sessions.keys()):
-            if sid not in active_sids:
-                del self._sessions[sid]
+        # Atomic swap avoids RuntimeError during concurrent reads on the event loop
+        self._sessions = new_sessions
 
-    def get_user_sessions(self, user_email: str = None) -> List[KubeMarimoSession]:
-        """Returns sessions belonging strictly to the requested user."""
-        if user_email:
-            sanitized = sanitize_email_label(user_email)
-            return [
-                s for s in self._sessions.values()
-                if s.owner == sanitized
-            ]
-        else:
-            return list(self._sessions.values())
+    def get_user_sessions(self, user_email: Optional[str] = None) -> List[KubeMarimoSession]:
+        """Returns sessions for a user, or all sessions only when user_email is None."""
+        sessions = self._sessions.values()
+        if user_email is None:
+            return list(sessions)
+
+        normalized = user_email.strip().lower()
+        if not normalized:
+            return []
+
+        # Legacy fallback keeps pre-annotation Jobs visible during rollout; safe to drop later
+        legacy_sanitized = normalized.replace("@", "-").replace(".", "-")
+        return [
+            s for s in sessions
+            if s.owner == normalized or s.owner == legacy_sanitized
+        ]
 
 
     async def delete_session(self, session_id: str) -> None:
