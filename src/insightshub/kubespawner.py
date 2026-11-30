@@ -140,9 +140,14 @@ def spawn_marimo_session(
         kind: Job
         metadata:
           name: {resource_name}
+          labels:
+            app: marimo-worker
+            session: "{session_id}"
+            owner: "{sanitized_email}"
           annotations:
             marimo.io/notebook-path: "{notebook_path}"
             marimo.io/hostname: "{session_hostname}"
+            marimo.io/owner-email: "{user.email.strip().lower()}"
         spec:
           activeDeadlineSeconds: 86400
           ttlSecondsAfterFinished: 3600
@@ -195,7 +200,7 @@ def spawn_marimo_session(
                       memory: "4Gi"
                       cpu: "2500m"
                     limits:
-                      memory: "6G"
+                      memory: "6Gi"
                       cpu: "3800m"
                   volumeMounts:
                     - name: session-workspace
