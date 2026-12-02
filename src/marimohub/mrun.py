@@ -5,7 +5,7 @@ import logging
 import os
 import sys
 import subprocess
-
+import importlib
 from starlette.requests import Request
 from starlette.responses import JSONResponse
 from starlette.routing import Route
@@ -13,7 +13,8 @@ from marimohub import mgit
 
 logger = logging.getLogger(__name__)
 
-
+PIXI_MANIFEST = "/app/pixi.toml"
+PIXI_PLATFORM = "linux-64"
 
 # --- Starlette Endpoint Handlers ---
 
@@ -145,31 +146,112 @@ def apply_marimo_patches():
 
 
 
-def install_notebook_deps(packages: list[str]):
-    """Installs the provided list of packages using uv."""
-    if not packages:
-        logger.info("No external packages to install.")
-        return
+def _parse_pkg_env(var_name: str) -> list[str]:
+    raw = os.environ.get(var_name, "").strip()
+    return [p.strip() for p in raw.split(",") if p.strip()]
 
-    logger.info(f"Installing missing packages: {packages}")
-    for pkg_name in packages:
+
+def _run_pixi_add(packages: list[str], pypi: bool = False) -> tuple[bool, list[str]]:
+    """
+    Installs packages in one Pixi solve. On batch failure, retries individually.
+    Returns (installed_any, failed_packages).
+    """
+    if not packages:
+        return False, []
+
+    base_cmd = [
+        "pixi", "add",
+        "--manifest-path", PIXI_MANIFEST,
+        "--platform", PIXI_PLATFORM,
+    ]
+    if pypi:
+        base_cmd.append("--pypi")
+
+    source = "PyPI" if pypi else "conda-forge"
+    logger.info(f"Installing {source} packages via Pixi: {packages}")
+
+    try:
+        subprocess.run(
+            [*base_cmd, *packages],
+            check=True,
+            stdout=subprocess.PIPE,
+            stderr=subprocess.PIPE,
+            text=True,
+        )
+        logger.info(f"Successfully installed {source} batch: {packages}")
+        return True, []
+    except subprocess.CalledProcessError as e:
+        logger.warning(
+            f"Batch {source} install failed ({e.stderr.strip()}); retrying individually..."
+        )
+
+    installed_any = False
+    failed: list[str] = []
+    for pkg in packages:
         try:
             subprocess.run(
-                ["uv", "pip", "install", pkg_name],
+                [*base_cmd, pkg],
                 check=True,
                 stdout=subprocess.PIPE,
                 stderr=subprocess.PIPE,
-                text=True
+                text=True,
             )
-            logger.info(f"Successfully installed package: {pkg_name}")
+            logger.info(f"Successfully installed {source} package: {pkg}")
+            installed_any = True
         except subprocess.CalledProcessError as e:
-            logger.error(f"Failed to install package '{pkg_name}': {e.stderr.strip()}")
+            logger.error(f"Failed to install {source} package '{pkg}': {e.stderr.strip()}")
+            failed.append(pkg)
+
+    return installed_any, failed
+
+
+def refresh_pixi_env() -> None:
+    """Applies Pixi activation variables (e.g., GDAL_DATA, PROJ_DATA) to the live process."""
+    try:
+        res = subprocess.run(
+            ["pixi", "shell-hook", "--manifest-path", PIXI_MANIFEST, "--as-is", "--json"],
+            check=True,
+            stdout=subprocess.PIPE,
+            stderr=subprocess.PIPE,
+            text=True,
+        )
+        env_vars = json.loads(res.stdout).get("environment_variables", {})
+        for key, value in env_vars.items():
+            if value is None:
+                os.environ.pop(key, None)
+            else:
+                os.environ[key] = str(value)
+        logger.info("Refreshed Pixi activation environment variables.")
+    except (subprocess.CalledProcessError, json.JSONDecodeError) as e:
+        logger.error(f"Failed to refresh Pixi shell-hook environment: {e}")
+
+
+def install_notebook_deps(conda_packages: list[str], pypi_packages: list[str]) -> None:
+    """Installs Conda packages first, falls back failed Conda packages to PyPI, then refreshes env."""
+    if not conda_packages and not pypi_packages:
+        logger.info("No external packages to install.")
+        return
+
+    installed_conda, failed_conda = _run_pixi_add(conda_packages, pypi=False)
+
+    if failed_conda:
+        logger.info(f"Falling back failed conda-forge packages to PyPI: {failed_conda}")
+
+    combined_pypi = list(dict.fromkeys([*pypi_packages, *failed_conda]))
+    installed_pypi, failed_pypi = _run_pixi_add(combined_pypi, pypi=True)
+
+    if failed_pypi:
+        logger.error(f"Unresolvable packages after conda-forge and PyPI attempts: {failed_pypi}")
+
+    if installed_conda:
+        refresh_pixi_env()
+    if installed_conda or installed_pypi:
+        importlib.invalidate_caches()
+
 
 # --- Execution Entrypoint ---
 
 if __name__ == "__main__":
-    import os
-
     name = os.path.basename(os.path.abspath(__file__))
     logger = logging.getLogger(name)
 
@@ -177,11 +259,10 @@ if __name__ == "__main__":
         command = sys.argv[1]
 
         # 1. Universal dependency installation (Runs for BOTH edit and run)
-        missing_pkgs_env = os.environ.get("MISSING_PACKAGES", "").strip()
-        if missing_pkgs_env:
-            logger.info(f'Attempting to install missing packages: {missing_pkgs_env}')
-            pkg_list = [p.strip() for p in missing_pkgs_env.split(",") if p.strip()]
-            install_notebook_deps(pkg_list)
+        conda_pkgs = _parse_pkg_env("MISSING_CONDA_PACKAGES")
+        pypi_pkgs = _parse_pkg_env("MISSING_PYPI_PACKAGES")
+        if conda_pkgs or pypi_pkgs:
+            install_notebook_deps(conda_pkgs, pypi_pkgs)
 
         # 2. Command branching
         if command == "edit":

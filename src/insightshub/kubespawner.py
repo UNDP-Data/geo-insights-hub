@@ -1,20 +1,21 @@
-import uuid
-import yaml
-from kubernetes import client, config
 import asyncio
 from nicegui import ui
-import textwrap
 import logging
 import functools
 from insightshub.config import settings
 from insightshub.auth import User
 from insightshub.gitui import fetch_notebook_source
-from urllib.parse import urlparse
 import ast
 import importlib
 import sys
 import httpx
 import os
+import uuid
+import yaml
+import textwrap
+from urllib.parse import urlparse
+from kubernetes import client, config
+import re
 
 
 
@@ -24,33 +25,115 @@ logger = logging.getLogger(__name__)
 
 
 
-async def verify_package_on_pypi(pkg_name: str) -> bool:
-    """Checks if a package name actually exists on PyPI."""
-    async with httpx.AsyncClient() as http_client:
+def _normalize_pypi_name(name: str) -> str:
+    return re.sub(r"[-_.]+", "-", name).lower()
+
+
+async def lookup_conda_from_prefix(pkg_name: str, http_client: httpx.AsyncClient) -> str | None:
+    """Resolves a PyPI/import name to its conda-forge package name via Prefix pypi-to-conda-v1."""
+    norm = _normalize_pypi_name(pkg_name)
+    url = f"https://conda-mapping.prefix.dev/pypi-to-conda-v1/conda-forge/{norm}.json"
+    try:
+        res = await http_client.get(url, timeout=5.0)
+        if res.status_code != 200:
+            return None
+        conda_versions: dict[str, str | list[str]] = res.json().get("conda_versions", {})
+        if not conda_versions:
+            return None
+        latest = list(conda_versions.values())[-1]
+        if not latest:
+            return None
+        if isinstance(latest, str):
+            return latest
+        return norm if norm in latest else min(latest, key=len)
+    except (httpx.HTTPError, ValueError, KeyError) as e:
+        logger.error(f"Failed Prefix lookup for '{pkg_name}': {e}")
+        return None
+
+
+async def verify_on_pypi(pkg_name: str, http_client: httpx.AsyncClient) -> bool:
+    """Checks if a package exists on PyPI."""
+    try:
         res = await http_client.get(f"https://pypi.org/pypi/{pkg_name}/json", timeout=5.0)
         return res.status_code == 200
+    except httpx.HTTPError:
+        return False
 
 
-async def prompt_user_for_package(failed_import: str) -> str | None:
-    """Opens a blocking NiceGUI modal asking the user for the real PyPI package name."""
+async def verify_conda_exact(pkg_name: str, http_client: httpx.AsyncClient) -> bool:
+    """Fallback check when a user manually types a raw conda-forge name (e.g., h3-py)."""
+    try:
+        async with http_client.stream(
+            "GET", f"https://api.anaconda.org/package/conda-forge/{pkg_name}", timeout=5.0
+        ) as res:
+            return res.status_code == 200
+    except httpx.HTTPError:
+        return False
+
+
+async def prompt_user_for_package(
+    failed_import: str, default_source: str = "conda"
+) -> tuple[str, str] | None:
+    """Opens a blocking NiceGUI modal asking the user for package name and registry source."""
     with ui.dialog().props('persistent') as prompt_dialog, ui.card().classes('w-full max-w-md p-6 z-50'):
         ui.label("Unresolved Dependency").classes('text-lg font-bold text-amber-600 mb-2')
         ui.markdown(
-            f"The import **`{failed_import}`** was detected, but no matching package exists on PyPI. "
-            f"Please provide the correct PyPI installation name."
+            f"The import **`{failed_import}`** was not found on conda-forge or PyPI. "
+            f"Select the package source and enter the details."
         ).classes('text-sm text-gray-600 mb-4')
 
+        source_toggle = ui.toggle(
+            {"conda": "conda-forge", "pypi": "PyPI", "git": "Git"},
+            value=default_source,
+        ).classes('mb-4')
+
         pkg_input = ui.input(
-            label="PyPI Package Name",
-            placeholder="e.g., opencv-python, pillow, scikit-learn",
-            value=failed_import
+            label="Package Name",
+            placeholder="e.g., gdal, pillow, rapida",
+            value=failed_import,
         ).classes('w-full mb-4').props('autofocus')
+
+        with ui.column().classes('w-full gap-2 mb-4').bind_visibility_from(
+            source_toggle, 'value', backward=lambda v: v == 'git'
+        ):
+            git_url_input = ui.input(
+                label="Git Repository URL",
+                placeholder="https://github.com/org/repo.git",
+            ).classes('w-full')
+
+            with ui.row().classes('w-full gap-2 no-wrap'):
+                ref_type = ui.select(
+                    {"branch": "Branch", "tag": "Tag", "rev": "Commit SHA"},
+                    value="branch",
+                    label="Ref Type",
+                ).classes('w-1/3')
+                ref_input = ui.input(
+                    label="Ref (optional)",
+                    placeholder="e.g., main, v1.0.0",
+                ).classes('w-2/3')
+
+        def _submit() -> None:
+            source = source_toggle.value
+            pkg = pkg_input.value.strip()
+            if not pkg:
+                return
+
+            if source == "git":
+                url = git_url_input.value.strip().removeprefix("git+")
+                if not url:
+                    ui.notify("Please enter a Git repository URL.", type="warning")
+                    return
+                ref = ref_input.value.strip()
+                spec = f"{pkg} --git {url}" + (f" --{ref_type.value} {ref}" if ref else "")
+                prompt_dialog.submit(("git", spec))
+            else:
+                prompt_dialog.submit((source, pkg))
 
         with ui.row().classes('w-full justify-end gap-2'):
             ui.button("Skip", on_click=lambda: prompt_dialog.submit(None)).props('flat color=grey')
             ui.button(
                 "Verify & Use",
-                on_click=lambda: prompt_dialog.submit(pkg_input.value.strip())
+                on_click=_submit,
             ).classes('undp-btn--small primary text-white')
 
     result = await prompt_dialog
@@ -58,35 +141,64 @@ async def prompt_user_for_package(failed_import: str) -> str | None:
     return result
 
 
-async def resolve_dependencies_interactively(missing_imports: list[str], status_label: ui.label) -> list[str]:
-    """Verifies each missing import against PyPI and prompts the user if any fail."""
-    verified_packages = []
+async def resolve_dependencies_interactively(
+    missing_imports: list[str], status_label: ui.label
+) -> tuple[list[str], list[str]]:
+    """Checks Prefix (conda-forge) first, falls back to PyPI, and prompts only if both fail."""
+    conda_pkgs: list[str] = []
+    pypi_pkgs: list[str] = []
 
-    for imp in missing_imports:
-        candidate = imp
-        while candidate:
-            status_label.set_text(f"Verifying package '{candidate}' on PyPI...")
-            # Yield to UI so the label updates
+    async with httpx.AsyncClient() as http_client:
+        for imp in sorted(missing_imports):
+            # 1. Try conda-forge via Prefix mapping
+            status_label.set_text(f"Checking '{imp}' on conda-forge...")
             await asyncio.sleep(0.1)
+            conda_name = await lookup_conda_from_prefix(imp, http_client)
+            if conda_name:
+                if conda_name not in conda_pkgs:
+                    conda_pkgs.append(conda_name)
+                continue
 
-            if await verify_package_on_pypi(candidate):
-                verified_packages.append(candidate)
-                break
-            else:
-                candidate = await prompt_user_for_package(candidate)
-                if not candidate:
+            # 2. Fall back to PyPI
+            status_label.set_text(f"Checking '{imp}' on PyPI...")
+            await asyncio.sleep(0.1)
+            if await verify_on_pypi(imp, http_client):
+                if imp not in pypi_pkgs:
+                    pypi_pkgs.append(imp)
+                continue
+
+            # 3. Both missed -> prompt user
+            source, candidate = "conda", imp
+            while True:
+                prompt_result = await prompt_user_for_package(candidate, default_source=source)
+                if not prompt_result:
                     logger.warning(f"User skipped unresolved import: {imp}")
                     break
 
-    return verified_packages
+                source, candidate = prompt_result
+                registry = "conda-forge" if source == "conda" else "PyPI"
+                status_label.set_text(f"Verifying '{candidate}' on {registry}...")
+                await asyncio.sleep(0.1)
 
+                if source == "conda":
+                    # Handles both PyPI names (e.g. "h3" -> "h3-py") and raw conda names ("h3-py")
+                    resolved = await lookup_conda_from_prefix(candidate, http_client)
+                    if resolved:
+                        if resolved not in conda_pkgs:
+                            conda_pkgs.append(resolved)
+                        break
+                    if await verify_conda_exact(candidate, http_client):
+                        if candidate not in conda_pkgs:
+                            conda_pkgs.append(candidate)
+                        break
+                else:
+                    if await verify_on_pypi(candidate, http_client):
+                        if candidate not in pypi_pkgs:
+                            pypi_pkgs.append(candidate)
+                        break
 
-import os
-import uuid
-import yaml
-import textwrap
-from urllib.parse import urlparse
-from kubernetes import client, config
+    return conda_pkgs, pypi_pkgs
+
 
 
 def spawn_marimo_session(
@@ -95,7 +207,8 @@ def spawn_marimo_session(
         namespace: str = "marimo",
         user: User = None,
         parent_url: str = None,
-        missing_packages: list[str] = None,
+        missing_conda_packages: list[str] = None,
+        missing_pypi_packages: list[str] = None,
 ):
     is_dev = os.getenv("DEV_MODE", "false").lower() == "true"
     worker_image = (
@@ -258,7 +371,8 @@ def spawn_marimo_session(
         """)
 
     job_dict, pvc_dict, svc_dict, route_dict = list(yaml.safe_load_all(yaml_template))
-    missing_pkgs_str = ",".join(missing_packages) if missing_packages else ""
+    missing_conda_str = ",".join(missing_conda_packages) if missing_conda_packages else ""
+    missing_pypi_str = ",".join(missing_pypi_packages) if missing_pypi_packages else ""
 
     # ==========================================
     # ENVIRONMENT-SPECIFIC CONFIGURATION
@@ -307,13 +421,17 @@ def spawn_marimo_session(
             {"name": "GIT_COMMITTER_EMAIL", "value": str(user.email)},
             {"name": "NB_GITHUB_TOKEN", "value": user.token},
             {"name": "NB_GITHUB_REPO", "value": settings.nb_github_repo},
-            {"name": "MISSING_PACKAGES", "value": missing_pkgs_str}
+            {"name": "MISSING_CONDA_PACKAGES", "value": missing_conda_str},
+            {"name": "MISSING_PYPI_PACKAGES", "value": missing_pypi_str},
         ]
     else:
         # Configure Run Mode (Ephemeral code workspace, NO PVC)
         job_dict["spec"]["template"]["spec"]["volumes"][0]["emptyDir"] = {}
 
-        session_env_vars = [{"name": "MISSING_PACKAGES", "value": missing_pkgs_str}]
+        session_env_vars = [
+            {"name": "MISSING_CONDA_PACKAGES", "value": missing_conda_str},
+            {"name": "MISSING_PYPI_PACKAGES", "value": missing_pypi_str}
+        ]
 
         job_dict["spec"]["template"]["spec"]["containers"][0]["command"] = [
             "python3", "-m", "marimohub.mrun", "run", f"/workspace/{notebook_path}",
@@ -467,12 +585,18 @@ async def handle_session_launch(notebook_path: str, mode: str, namespace: str = 
     try:
         source_code = await fetch_notebook_source(notebook_path, user=user)
         missing_packages = detect_missing_deps(source_code)
-        verified_packages = []
+        logger.info(f'{len(missing_packages)} are missing: {",".join(missing_packages)}')
+        conda_packages, pypi_packages = [], []
         if missing_packages:
             status_label.set_text(f'{notebook_path} needs {len(missing_packages)} additional packages...')
             await asyncio.sleep(1)
-            verified_packages = await resolve_dependencies_interactively(missing_packages, status_label)
-            status_label.set_text(f'{len(verified_packages)} packages verified on pypi...')
+            conda_packages, pypi_packages = await resolve_dependencies_interactively(
+                missing_packages, status_label
+            )
+            status_label.set_text(
+                f'Verified {len(conda_packages)} conda + {len(pypi_packages)} PyPI packages...'
+            )
+            logger.info(f'Conda {",".join(conda_packages)} PyPI packages: {",".join(pypi_packages)}')
             await asyncio.sleep(1)
 
         spawn_task = functools.partial(
@@ -481,7 +605,8 @@ async def handle_session_launch(notebook_path: str, mode: str, namespace: str = 
             mode=mode,
             user=user,
             parent_url=parent_url,
-            missing_packages=verified_packages
+            missing_conda_packages=conda_packages,
+            missing_pypi_packages=pypi_packages,
         )
 
         # 1. Unpack all three variables

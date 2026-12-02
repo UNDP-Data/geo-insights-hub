@@ -462,7 +462,7 @@ async def auth_bounce(action: str, rd: str, request: Request, response:Response,
         # 2. Construct the auth proxy URL
         target_host = settings.public_auth_url
         final_url = f"{target_host}/{action}?rd={quote(rd, safe=':/%?=&')}"
-        logger.info(final_url)
+        #logger.debug(final_url)
 
         # 3. Instantly redirect the browser (No UI is rendered)
         return RedirectResponse(final_url)
