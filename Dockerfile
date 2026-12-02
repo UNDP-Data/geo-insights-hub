@@ -14,6 +14,11 @@ COPY pixi.toml pixi.lock ./
 RUN --mount=type=cache,target=/root/.cache/rattler \
     pixi install --locked
 
+# 2.a install RAPIDA
+RUN --mount=type=cache,target=/root/.cache/rattler \
+    pixi add "numpy<2" "gdal>=3.12.0" libgdal-netcdf "h5py>=3.16.0" osmium-tool && \
+    pixi add --pypi rapida --git https://github.com/UNDP-Data/rapida.git --branch main
+
 ENV CONDA_PREFIX="/app/.pixi/envs/default"
 ENV PATH="/app/.pixi/envs/default/bin:$PATH"
 

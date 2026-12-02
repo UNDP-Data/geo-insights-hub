@@ -79,29 +79,61 @@ async def prompt_user_for_package(
         ui.label("Unresolved Dependency").classes('text-lg font-bold text-amber-600 mb-2')
         ui.markdown(
             f"The import **`{failed_import}`** was not found on conda-forge or PyPI. "
-            f"Select the package source and enter the exact package name."
+            f"Select the package source and enter the details."
         ).classes('text-sm text-gray-600 mb-4')
 
         source_toggle = ui.toggle(
-            {"conda": "conda-forge", "pypi": "PyPI"},
+            {"conda": "conda-forge", "pypi": "PyPI", "git": "Git"},
             value=default_source,
         ).classes('mb-4')
 
         pkg_input = ui.input(
             label="Package Name",
-            placeholder="e.g., gdal, pillow, scikit-learn",
+            placeholder="e.g., gdal, pillow, rapida",
             value=failed_import,
         ).classes('w-full mb-4').props('autofocus')
+
+        with ui.column().classes('w-full gap-2 mb-4').bind_visibility_from(
+            source_toggle, 'value', backward=lambda v: v == 'git'
+        ):
+            git_url_input = ui.input(
+                label="Git Repository URL",
+                placeholder="https://github.com/org/repo.git",
+            ).classes('w-full')
+
+            with ui.row().classes('w-full gap-2 no-wrap'):
+                ref_type = ui.select(
+                    {"branch": "Branch", "tag": "Tag", "rev": "Commit SHA"},
+                    value="branch",
+                    label="Ref Type",
+                ).classes('w-1/3')
+                ref_input = ui.input(
+                    label="Ref (optional)",
+                    placeholder="e.g., main, v1.0.0",
+                ).classes('w-2/3')
+
+        def _submit() -> None:
+            source = source_toggle.value
+            pkg = pkg_input.value.strip()
+            if not pkg:
+                return
+
+            if source == "git":
+                url = git_url_input.value.strip().removeprefix("git+")
+                if not url:
+                    ui.notify("Please enter a Git repository URL.", type="warning")
+                    return
+                ref = ref_input.value.strip()
+                spec = f"{pkg} --git {url}" + (f" --{ref_type.value} {ref}" if ref else "")
+                prompt_dialog.submit(("git", spec))
+            else:
+                prompt_dialog.submit((source, pkg))
 
         with ui.row().classes('w-full justify-end gap-2'):
             ui.button("Skip", on_click=lambda: prompt_dialog.submit(None)).props('flat color=grey')
             ui.button(
                 "Verify & Use",
-                on_click=lambda: prompt_dialog.submit(
-                    (source_toggle.value, pkg_input.value.strip())
-                    if pkg_input.value.strip()
-                    else None
-                ),
+                on_click=_submit,
             ).classes('undp-btn--small primary text-white')
 
     result = await prompt_dialog
