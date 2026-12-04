@@ -405,7 +405,7 @@ def spawn_marimo_session(
             "claimName": f"{resource_name}-pvc"}
 
         job_dict["spec"]["template"]["spec"]["containers"][0]["command"] = [
-            "pixi", "run ", "python3", "-m", "marimohub.mrun", "edit", f"/workspace/{notebook_path}",
+            "pixi", "run", "python3", "-m", "marimohub.mrun", "edit", f"/workspace/{notebook_path}",
             "--host", "0.0.0.0", "--port", "8080", "--headless", "--no-token", "--allow-origins", final_url
         ]
         session_env_vars = [
@@ -434,7 +434,7 @@ def spawn_marimo_session(
         ]
 
         job_dict["spec"]["template"]["spec"]["containers"][0]["command"] = [
-            "pixi", "run ", "python3", "-m", "marimohub.mrun", "run", f"/workspace/{notebook_path}",
+            "pixi", "run", "python3", "-m", "marimohub.mrun", "run", f"/workspace/{notebook_path}",
             "--host", "0.0.0.0", "--port", "8080", "--redirect-console-to-browser", "--allow-origins", final_url
         ]
     session_env_vars += [{'name':'FORWARDED_ALLOW_IPS', 'value':"*"}]
