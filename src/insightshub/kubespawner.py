@@ -287,17 +287,18 @@ def spawn_marimo_session(
                   args:
                     - |
                       # CRASH GUARD: Check if repository is already initialized
-                      if [ -d "/workspace/.git" ] || [ -f "/workspace/{notebook_path}" ]; then
+                      set -e
+                      if [ -f "/workspace/{notebook_path}" ]; then
                         echo "Crash recovery detected: Workspace already exists."
                         echo "Skipping git clone to preserve uncommitted user changes."
                         exit 0
                       fi
 
                       echo "Initializing fresh workspace..."
-                      rm -rf /workspace/*
-                      git clone --no-checkout --depth 1 {repo_url} /workspace
+                      find /workspace -mindepth 1 -maxdepth 1 -exec rm -rf {{}} +
+                      git clone --filter=blob:none --single-branch --no-checkout {repo_url} /workspace
                       cd /workspace
-                      git sparse-checkout set "{notebook_path}"
+                      git sparse-checkout set --no-cone "/{notebook_path}"
                       git checkout
                   volumeMounts:
                     - name: session-workspace
