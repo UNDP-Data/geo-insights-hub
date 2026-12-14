@@ -7,6 +7,7 @@ import logging
 from pathlib import Path
 from insightshub.config import settings
 from insightshub.auth import User
+from insightshub import components as ds
 import tempfile
 import git
 import os
@@ -222,16 +223,14 @@ async def new_notebok(notebook_path: str, user: User):
 
 
 async def open_create_notebook_dialog(current_subpath: str, user: User):
-    with ui.dialog().classes('backdrop-blur-sm') as dialog, ui.card().classes('w-full max-w-md p-6'):
-        ui.label("New Notebook").classes('text-xl font-bold mb-4 text-gray-800')
-
+    with ui.dialog() as dialog, ds.dialog_card("New notebook"):
         name_input = ui.input(
-            label="Notebook Name",
+            label="Notebook name",
             placeholder="e.g., q3_analysis"
-        ).classes('w-full mb-6').props('autofocus')
+        ).classes('w-full').props('autofocus outlined square')
 
-        with ui.row().classes('w-full justify-end gap-2'):
-            ui.button("Cancel", on_click=dialog.close).props('flat color=grey')
+        with ui.element("div").classes("ihub-dialog__actions"):
+            ds.button("Cancel", dialog.close, variant="tertiary")
 
             async def handle_create():
                 raw_name = name_input.value.strip()
@@ -254,7 +253,8 @@ async def open_create_notebook_dialog(current_subpath: str, user: User):
                     logger.error(e)
                     ui.notify(f"Failed: {str(e)}", type='negative')
 
-            ui.button("Create", on_click=handle_create).classes('undp-btn--small primary text-white')
+            ds.button("Create", handle_create, variant="primary", arrow=True)
+            name_input.on("keydown.enter", handle_create)
     dialog.open()
 
 
@@ -293,14 +293,13 @@ async def delete_notebook_git(notebook_path: str, user: User):
 
 
 def confirm_delete_notebook(notebook_path: str, notebook_name: str, user: User):
-    with ui.dialog().classes('backdrop-blur-sm') as dialog, ui.card().classes('p-6 max-w-sm'):
-        ui.label("Delete Notebook?").classes('text-xl font-bold text-red-600 mb-2')
-        ui.label(
+    with ui.dialog() as dialog, ds.dialog_card("Delete notebook?", danger=True):
+        ds.Tag("p",
             f"Are you sure you want to permanently delete '{notebook_name}'? This will remove it from the repository for everyone."
-        ).classes('text-sm text-gray-700 mb-6')
+        )
 
-        with ui.row().classes('w-full justify-end gap-2'):
-            ui.button('Cancel', on_click=dialog.close).props('flat color=grey')
+        with ui.element("div").classes("ihub-dialog__actions"):
+            ds.button("Cancel", dialog.close, variant="tertiary")
 
             async def perform_delete():
                 dialog.close()
@@ -313,7 +312,7 @@ def confirm_delete_notebook(notebook_path: str, notebook_name: str, user: User):
                 except Exception as e:
                     ui.notify(f"Error deleting: {str(e)}", type='negative')
 
-            ui.button('Delete', color='negative', on_click=perform_delete).classes('text-white')
+            ds.button("Delete", perform_delete, variant="primary")
     dialog.open()
 
 
@@ -352,15 +351,14 @@ async def delete_folder_git(folder_path: str, user: User):
 
 
 def confirm_delete_folder(folder_path: str, folder_name: str, user: User):
-    with ui.dialog().classes('backdrop-blur-sm') as dialog, ui.card().classes('p-6 max-w-sm'):
-        ui.label("Delete Folder?").classes('text-xl font-bold text-red-600 mb-2')
-        ui.label(
+    with ui.dialog() as dialog, ds.dialog_card("Delete folder?", danger=True):
+        ds.Tag("p",
             f"Are you sure you want to permanently delete folder '{folder_name}' and ALL files/notebooks inside it? "
             "This will delete them from GitHub for everyone."
-        ).classes('text-sm text-gray-700 mb-6')
+        )
 
-        with ui.row().classes('w-full justify-end gap-2'):
-            ui.button('Cancel', on_click=dialog.close).props('flat color=grey')
+        with ui.element("div").classes("ihub-dialog__actions"):
+            ds.button("Cancel", dialog.close, variant="tertiary")
 
             async def perform_folder_delete():
                 dialog.close()
@@ -378,5 +376,5 @@ def confirm_delete_folder(folder_path: str, folder_name: str, user: User):
                 except Exception as e:
                     ui.notify(f"Error deleting folder: {str(e)}", type='negative')
 
-            ui.button('Delete Folder', color='negative', on_click=perform_folder_delete).classes('text-white')
+            ds.button("Delete folder", perform_folder_delete, variant="primary")
     dialog.open()

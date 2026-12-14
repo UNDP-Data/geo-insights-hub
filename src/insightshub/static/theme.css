@@ -1,493 +1,500 @@
-/* Values follow the UNDP Design System (https://design.undp.org). */
+/*
+ * Integration layer between NiceGUI/Quasar and the UNDP Design System.
+ *
+ * The design system's own stylesheets (base-minimal + component CSS, loaded from
+ * @undp/design-system-assets by components.load_design_system) provide the look.
+ * This file only:
+ *   1. stops NiceGUI's page wrapper from fighting the design system layout, and
+ *   2. adds app-specific pieces the design system has no component for (ihub-*).
+ * Use design system tokens (--undpds-*) rather than hard-coded values.
+ */
 
-/* ProximaNova is licensed to UNDP and served from the official design system package. */
-@font-face {
-    font-family: ProximaNova;
-    font-style: normal;
-    font-weight: 400;
-    font-display: swap;
-    src: url("https://cdn.jsdelivr.net/npm/@undp/design-system-assets@2.0.2/fonts/proximanova-regular-webfont.woff2") format("woff2");
-}
-
-@font-face {
-    font-family: ProximaNova;
-    font-style: normal;
-    font-weight: 500;
-    font-display: swap;
-    src: url("https://cdn.jsdelivr.net/npm/@undp/design-system-assets@2.0.2/fonts/proximanova-medium-webfont.woff2") format("woff2");
-}
-
-@font-face {
-    font-family: ProximaNova;
-    font-style: normal;
-    font-weight: 600;
-    font-display: swap;
-    src: url("https://cdn.jsdelivr.net/npm/@undp/design-system-assets@2.0.2/fonts/proximanova-semibold-webfont.woff2") format("woff2");
-}
-
-@font-face {
-    font-family: ProximaNova;
-    font-style: normal;
-    font-weight: 700;
-    font-display: swap;
-    src: url("https://cdn.jsdelivr.net/npm/@undp/design-system-assets@2.0.2/fonts/proximanova-bold-webfont.woff2") format("woff2");
-}
-
-:root {
-    --undp-blue: #006eb5;
-    --undp-red: #d12800;
-    --undp-black: #000;
-    --undp-gray-100: #fafafa;
-    --undp-gray-200: #f7f7f7;
-    --undp-gray-600: #55606e;
-    --undp-blue-100: #b5d5f5;
-    --undp-max-width: 80rem;
-}
+/* ---------------------------------------------------------------------------
+ * 1. NiceGUI / Quasar integration
+ * ------------------------------------------------------------------------- */
 
 body {
-    font-family: ProximaNova, sans-serif;
-    background-color: var(--undp-gray-200);
-    color: var(--undp-black);
+    background-color: var(--undpds-color-gray-200);
 }
 
-/* The design system uses square corners throughout */
-.q-btn, .q-card, .q-menu {
-    border-radius: 0 !important;
-}
-
-.undp-btn {
-    padding: 1rem 1.5rem;
-    font-size: 1rem;
-    font-weight: 700;
-    letter-spacing: 0.03em;
-    text-transform: uppercase;
-}
-
-.undp-btn--small {
-    padding: 0.5rem 1rem;
-    font-size: 0.875rem;
-}
-
-.undp-container {
-    width: 100%;
-    max-width: var(--undp-max-width);
-    margin: 0 auto;
-    padding: 0 1.5rem;
-}
-
-/* Header (Country Site Header) */
-
-.undp-header.nicegui-header {
+/* NiceGUI wraps every page in a padded flex column; the design system manages its own spacing. */
+.nicegui-content {
     padding: 0;
-    background: var(--undp-gray-100) !important;
-    color: var(--undp-black);
-    box-shadow: 0 3px 6px rgba(0, 0, 0, 0.1);
-    /* Quasar gives header and footer the same z-index; keep the fixed header above the footer. */
+    gap: 0;
+    align-items: stretch;
+}
+
+/* Keep the footer at the bottom of the window on short pages. */
+.q-page {
+    display: flex;
+    flex-direction: column;
+}
+
+.q-page > .nicegui-content {
+    flex: 1 0 auto;
+}
+
+.ihub-main {
+    flex: 1 0 auto;
+}
+
+/* The design system uses square corners throughout. */
+.q-btn,
+.q-card,
+.q-menu,
+.q-field--outlined .q-field__control {
+    border-radius: 0;
+}
+
+/* Quasar icon buttons are <button> elements, which the design system's link underline must not touch. */
+.q-btn {
+    background-image: none;
+}
+
+/* Rendered markdown (home page and custom .md pages) uses design system typography. */
+.nicegui-markdown {
+    width: 100%;
+}
+
+.nicegui-markdown h1 {
+    margin-bottom: var(--undpds-spacing-07);
+}
+
+.nicegui-markdown h2,
+.nicegui-markdown h3 {
+    margin-top: var(--undpds-spacing-07);
+}
+
+.nicegui-markdown hr {
+    border: 0;
+    border-top: 1px solid var(--undpds-color-gray-400);
+    margin: var(--undpds-spacing-07) 0;
+}
+
+/* ---------------------------------------------------------------------------
+ * 2. Header additions
+ * ------------------------------------------------------------------------- */
+
+/* Quasar gives fixed elements a high z-index; keep the fixed design system header on top. */
+.country-header .header {
     z-index: 2001;
 }
 
-.undp-header__inner {
+/* The site title links should not get the animated red underline. */
+.country-header .header .site-title a,
+.country-header .header .logo {
+    background-image: none;
+}
+
+.ihub-header-actions {
     display: flex;
     align-items: center;
-    width: 100%;
-    height: 7.1875rem;
-    padding: 0 1.5rem;
+    gap: var(--undpds-spacing-02);
 }
 
-/* The logo hangs from the top edge and slightly overlaps the header, as in the design system. */
-.undp-header__logo {
-    position: relative;
-    z-index: 1;
-    align-self: flex-start;
-    margin-right: 1.5rem;
-    line-height: 0;
+.ihub-header-icon {
+    opacity: 0.85;
 }
 
-.undp-header__logo img {
-    width: 60px;
-    height: 122px;
+.ihub-header-icon:hover,
+.ihub-header-icon--active {
+    opacity: 1;
 }
 
-.undp-site-title {
-    display: flex;
-    flex-direction: column;
-    gap: 0.35rem;
-    color: inherit;
-    text-decoration: none;
+.ihub-header-icon--active {
+    box-shadow: inset 0 -2px 0 var(--undpds-color-dark-red);
 }
 
-.undp-site-title__region {
-    font-size: 0.75rem;
-    font-weight: 600;
-    text-transform: uppercase;
-    color: var(--undp-gray-600);
+.ihub-header-divider {
+    width: 1px;
+    height: 1.5rem;
+    margin: 0 var(--undpds-spacing-03);
+    background: var(--undpds-color-gray-400);
 }
 
-.undp-site-title__name {
-    font-size: 1.25rem;
-    font-weight: 600;
-    line-height: 1.15;
-}
+/* On tablet and mobile the account controls move into the mobile navigation panel. */
+@media (max-width: 63.9375em) {
+    .ihub-header-actions {
+        display: none;
+    }
 
-.undp-menu {
-    flex: 1;
-    justify-content: center;
-}
+    /* Our site title is longer than the design system's examples: let it shrink so the
+       hamburger stays on the header row instead of wrapping below it. */
+    .country-header .header .top-left {
+        flex: 1 1 0;
+        min-width: 0;
+    }
 
-/* Quasar's gt-sm hides the menu below 1024px; restore flex above it. */
-@media (min-width: 1024px) {
-    .undp-menu {
-        display: flex;
+    .country-header .header .top-center {
+        display: none;
+    }
+
+    .country-header .header .top-right {
+        flex: 0 0 auto;
+        width: auto;
+    }
+
+    .country-header .header .site-title {
+        width: auto;
+        min-width: 0;
+    }
+
+    .ihub-nav-open {
+        overflow: hidden;
     }
 }
 
-.undp-menu__link {
-    padding: 0 1.5rem;
+.mobile-nav .mobile-nav-options a {
+    background-image: none;
+    color: inherit;
+}
+
+.ihub-mobile-user {
+    display: block;
+    margin-bottom: 1.58125rem;
     font-size: 0.875rem;
-    font-weight: 500;
-    letter-spacing: 0.03em;
-    text-transform: uppercase;
-    color: var(--undp-black);
-    text-decoration: none;
+    color: var(--undpds-color-gray-600);
 }
 
-.undp-menu__link:hover,
-.undp-menu__link:focus-visible {
-    color: var(--undp-gray-600);
-}
+/* ---------------------------------------------------------------------------
+ * 3. Page structure
+ * ------------------------------------------------------------------------- */
 
-.undp-menu__link--active {
-    font-weight: 700;
-}
-
-.undp-header__actions {
-    display: flex;
-    align-items: center;
-    gap: 0.5rem;
-    margin-left: auto;
-}
-
-/* Main content */
-
-.undp-main {
-    gap: 2rem;
-    padding-top: 3rem;
-    padding-bottom: 4rem;
-}
-
-.undp-title__bar {
-    width: 10rem;
-    height: 0.25rem;
-    background: var(--undp-blue);
-}
-
-.undp-title {
-    font-size: 2rem;
-    font-weight: 700;
-    text-transform: uppercase;
-}
-
-.undp-hero {
-    gap: 1rem;
+/* Content lines up with the footer, which spans the middle ten of twelve grid columns. */
+.ihub-main {
     width: 100%;
-    padding: 2.5rem;
-    background: #fff;
-    border-left: 0.5rem solid var(--undp-blue);
+    max-width: none;
+    padding-top: var(--undpds-spacing-09);
+    padding-bottom: var(--undpds-spacing-11);
+    padding-inline: max(var(--undpds-spacing-05), calc(100% / 12));
 }
 
-.undp-hero__title {
-    font-size: 3rem;
-    font-weight: 700;
-    line-height: 1.1;
+.ihub-page-heading {
+    margin-bottom: var(--undpds-spacing-09);
 }
 
-.undp-hero__lead {
-    max-width: 40rem;
-    font-size: 1.25rem;
-    color: var(--undp-gray-600);
+.ihub-page-heading__row {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: flex-end;
+    justify-content: space-between;
+    gap: var(--undpds-spacing-06);
 }
 
-.undp-hero__meta {
-    font-weight: 600;
-    color: var(--undp-blue);
+.ihub-page-heading h2 {
+    margin-bottom: 0;
 }
 
-.undp-card {
-    padding: 2rem;
-    border-top: 0.25rem solid var(--undp-blue);
-    box-shadow: none;
+.ihub-lead {
+    max-width: 48rem;
+    margin: var(--undpds-spacing-05) 0 0;
+    font-size: var(--undpds-font-size-20);
+    color: var(--undpds-color-gray-600);
 }
 
-/* Mobile navigation (below 1024px) */
+.ihub-page-heading__actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--undpds-spacing-04);
+}
 
-.undp-hamburger {
+.ihub-page-heading__actions:empty {
     display: none;
-    position: relative;
-    width: 1.375rem;
-    min-height: 1.75rem;
-    margin-left: 0.5rem;
-    padding: 0;
+}
+
+/* ---------------------------------------------------------------------------
+ * 4. Buttons
+ * ------------------------------------------------------------------------- */
+
+/* Compact variant of the design system CTA button, for buttons inside cards and rows. */
+.button.ihub-button--small {
+    padding: var(--undpds-spacing-03) var(--undpds-spacing-05);
+    font-size: var(--undpds-font-size-14);
+}
+
+.button.disabled,
+.button:disabled {
+    background-color: var(--undpds-color-gray-300);
+    color: var(--undpds-color-gray-600);
+    cursor: not-allowed;
+}
+
+/* Quiet text button for secondary actions (Cancel, Delete). */
+.ihub-text-button {
+    padding: var(--undpds-spacing-05) var(--undpds-spacing-04);
     border: 0;
     background: none;
+    font-size: var(--undpds-font-size-16);
+    font-weight: 700;
+    letter-spacing: 0.03em;
+    line-height: 1;
+    text-transform: uppercase;
+    color: var(--undpds-color-text-default);
     cursor: pointer;
 }
 
-.undp-hamburger__line {
+.ihub-text-button.ihub-button--small {
+    padding: var(--undpds-spacing-03) var(--undpds-spacing-03);
+    font-size: var(--undpds-font-size-14);
+}
+
+.ihub-text-button:hover {
+    color: var(--undpds-color-dark-red);
+}
+
+/* ---------------------------------------------------------------------------
+ * 5. Content cards
+ * ------------------------------------------------------------------------- */
+
+.ihub-card-grid > .cell {
+    margin-bottom: var(--undpds-spacing-07);
+}
+
+.ihub-card {
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    min-height: 15rem;
+}
+
+/* The design system card is one big link; cards with buttons lay out as a column instead. */
+.ihub-card > a {
+    flex: 1;
+}
+
+/* Card titles come from file and folder names, so capitalise them as before. */
+.ihub-card .content-caption h5 {
+    text-transform: capitalize;
+}
+
+.ihub-card--actions {
+    padding-bottom: var(--undpds-spacing-06);
+}
+
+.ihub-card--actions .content-caption {
+    flex: 1;
+}
+
+.ihub-card__description {
+    display: -webkit-box;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 3;
+    overflow: hidden;
+    color: var(--undpds-color-gray-600);
+}
+
+.ihub-card__actions {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--undpds-spacing-03);
+    padding: 0 var(--undpds-spacing-06);
+}
+
+.ihub-card__delete {
     position: absolute;
-    top: 50%;
-    left: 0;
-    width: 100%;
-    height: 0.125rem;
-    margin-top: -0.0625rem;
-    background-color: var(--undp-blue);
-    transition: transform 0.2s ease-out, opacity 0.2s ease-out;
+    top: var(--undpds-spacing-03);
+    right: var(--undpds-spacing-03);
+    color: var(--undpds-color-gray-560);
 }
 
-.undp-hamburger__line--top {
-    transform: translateY(-6.5px);
+.ihub-card__delete:hover {
+    color: var(--undpds-color-dark-red);
 }
 
-.undp-hamburger__line--bottom {
-    transform: translateY(6.5px);
+/* ---------------------------------------------------------------------------
+ * 6. Empty states, chips, rows and dialogs
+ * ------------------------------------------------------------------------- */
+
+.ihub-empty-state {
+    max-width: 36rem;
+    margin: var(--undpds-spacing-09) auto;
+    padding: var(--undpds-spacing-09) var(--undpds-spacing-07);
+    border-top: 2px solid var(--undpds-color-border-default);
+    background: var(--undpds-color-background-default);
+    text-align: center;
 }
 
-.undp-nav-open .undp-hamburger__line--top {
-    transform: rotate(45deg);
+.ihub-empty-state__icon {
+    font-size: 3rem;
+    color: var(--undpds-color-dark-red);
 }
 
-.undp-nav-open .undp-hamburger__line--middle {
-    opacity: 0;
-    transform: translateX(6.33px);
+.ihub-empty-state p {
+    margin: var(--undpds-spacing-05) 0 var(--undpds-spacing-07);
+    color: var(--undpds-color-gray-600);
 }
 
-.undp-nav-open .undp-hamburger__line--bottom {
-    transform: rotate(-45deg);
+.ihub-empty-state strong {
+    color: var(--undpds-color-dark-red);
 }
 
-.undp-mobile-nav {
+.ihub-empty-state__actions {
+    display: flex;
+    justify-content: center;
+}
+
+.ihub-empty-state__actions:empty {
     display: none;
-    position: absolute;
-    top: 100%;
-    left: 0;
+}
+
+/* The design system chip is an <a>; this is a non-interactive status label in the same style. */
+.chip.ihub-chip {
+    display: inline-flex;
+    align-items: center;
+    min-height: 1.5rem;
+    padding: 0 var(--undpds-spacing-04);
+    border-radius: 20px;
+    background: var(--undpds-color-gray-300);
+    box-shadow: none;
+    font-size: var(--undpds-font-size-12);
+    font-weight: 700;
+    letter-spacing: 0.03em;
+    text-transform: uppercase;
+}
+
+.ihub-chip--positive {
+    background: var(--undpds-color-light-green);
+}
+
+.ihub-chip--warning {
+    background: var(--undpds-color-light-yellow);
+}
+
+.ihub-chip--negative {
+    background: var(--undpds-color-light-red);
+}
+
+/* List rows (session manager): white panels with a coloured status edge. */
+.ihub-rows {
+    display: flex;
+    flex-direction: column;
+    gap: var(--undpds-spacing-04);
+}
+
+.ihub-row {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--undpds-spacing-05);
+    padding: var(--undpds-spacing-05) var(--undpds-spacing-06);
+    border-left: 4px solid var(--undpds-color-gray-400);
+    background: var(--undpds-color-background-default);
+}
+
+.ihub-row--positive {
+    border-left-color: var(--undpds-color-green);
+}
+
+.ihub-row--warning {
+    border-left-color: var(--undpds-color-yellow);
+}
+
+.ihub-row--negative {
+    border-left-color: var(--undpds-color-dark-red);
+}
+
+.ihub-row h5 {
+    margin-bottom: var(--undpds-spacing-03);
+    overflow-wrap: anywhere;
+}
+
+.ihub-row__meta {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--undpds-spacing-03) var(--undpds-spacing-05);
+    font-size: var(--undpds-font-size-14);
+    color: var(--undpds-color-gray-600);
+}
+
+.ihub-row__actions {
+    display: flex;
+    align-items: center;
+    gap: var(--undpds-spacing-03);
+}
+
+.ihub-muted {
+    color: var(--undpds-color-gray-600);
+}
+
+.ihub-mono {
+    font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+    font-size: var(--undpds-font-size-14);
+}
+
+/* Definition list for settings and account details. */
+.ihub-details {
+    display: grid;
+    grid-template-columns: max-content 1fr;
+    align-items: baseline;
+    gap: var(--undpds-spacing-04) var(--undpds-spacing-07);
+    max-width: 48rem;
+    margin: 0;
+    padding: var(--undpds-spacing-07);
+    border-top: 2px solid var(--undpds-color-border-default);
+    background: var(--undpds-color-background-default);
+}
+
+.ihub-details dt {
+    font-size: var(--undpds-font-size-14);
+    font-weight: 700;
+    letter-spacing: 0.03em;
+    text-transform: uppercase;
+}
+
+.ihub-details dd {
+    margin: 0;
+    word-break: break-word;
+}
+
+/* Dialogs follow the design system modal: white panel, square, generous padding. */
+.ihub-dialog {
     width: 100%;
-    height: calc(100vh - 4.6875rem);
-    padding: 0 2rem;
-    overflow-y: auto;
+    max-width: 32rem;
+    padding: var(--undpds-spacing-07);
+    border-top: 4px solid var(--undpds-color-brand);
+    box-shadow: 0 6px 24px rgba(0, 0, 0, 0.15);
+}
+
+.ihub-dialog__title {
+    margin-bottom: var(--undpds-spacing-05);
+}
+
+.ihub-dialog__title--danger {
+    color: var(--undpds-color-dark-red);
+}
+
+.ihub-dialog:has(.ihub-dialog__title--danger) {
+    border-top-color: var(--undpds-color-dark-red);
+}
+
+.ihub-dialog p {
+    color: var(--undpds-color-gray-600);
+}
+
+.ihub-dialog__actions {
+    display: flex;
+    width: 100%;
+    justify-content: flex-end;
+    gap: var(--undpds-spacing-03);
+    margin-top: var(--undpds-spacing-06);
+}
+
+.q-dialog__backdrop {
     background: hsla(0, 0%, 97%, 0.9);
     -webkit-backdrop-filter: blur(18px);
     backdrop-filter: blur(18px);
 }
 
-.undp-mobile-nav__links {
-    margin: 0 0 2.25rem;
-    padding: 5.625rem 0 0;
-    border-bottom: 1px solid #a9b1b7;
-    list-style: none;
-}
-
-.undp-mobile-nav__links li {
-    padding-bottom: 2.25rem;
-}
-
-/* Design system "CTA link": bold uppercase text followed by a red chevron */
-.undp-cta-link {
-    display: inline-flex;
-    align-items: center;
-    font-size: 1rem;
-    font-weight: 700;
-    letter-spacing: 0.03em;
-    line-height: 1;
-    text-transform: uppercase;
-    color: var(--undp-black);
-    text-decoration: none;
-}
-
-.undp-cta-link::after {
-    content: "";
-    width: 0.813rem;
-    height: 1.188rem;
-    margin-inline-start: 1rem;
-    background: url("undp/arrow.svg") no-repeat center;
-    transition: transform 0.2s ease;
-}
-
-.undp-cta-link:hover::after,
-.undp-cta-link:focus-visible::after {
-    transform: translateX(0.25rem);
-}
-
-.undp-mobile-nav__options {
-    display: flex;
-    flex-direction: column;
-    align-items: flex-start;
-    gap: 1.5rem;
-    padding-bottom: 3.75rem;
-    font-size: 1rem;
-    font-weight: 600;
-    color: var(--undp-blue);
-}
-
-.undp-mobile-nav__options a {
-    color: inherit;
-    text-decoration: none;
-    text-transform: uppercase;
-}
-
-.undp-mobile-nav__user {
-    color: var(--undp-gray-600);
-}
-
-/* Footer ("simple" variant) */
-
-.undp-footer.nicegui-footer {
-    display: block;
-    padding: 1.5rem 1.5rem 1.25rem;
-    background: var(--undp-blue) !important;
-    color: #fff;
-}
-
-.undp-footer__inner {
-    width: 100%;
-    max-width: var(--undp-max-width);
-    margin: 0 auto;
-}
-
-.undp-footer__top {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    gap: 2rem;
-    margin-bottom: 1rem;
-    padding-bottom: 1rem;
-    border-bottom: 1px solid #fff;
-}
-
-.undp-footer__brand {
-    display: flex;
-    align-items: center;
-    gap: 1rem;
-}
-
-.undp-footer__logo {
-    line-height: 0;
-}
-
-.undp-footer__logo img {
-    width: 40px;
-    height: 82px;
-}
-
-.undp-footer__name {
-    font-size: 1.5rem;
-    line-height: 1.15;
-}
-
-.undp-footer__social {
-    display: flex;
-    gap: 1.5rem;
-}
-
-.undp-footer__social img {
-    display: block;
-    width: 20px;
-    height: 20px;
-}
-
-.undp-footer__bottom {
-    display: flex;
-    align-items: baseline;
-    justify-content: space-between;
-    gap: 1.5rem;
-}
-
-.undp-footer__copyright {
-    font-size: 1rem;
-}
-
-.undp-footer__links {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 1.125rem 2.25rem;
-}
-
-.undp-footer__link {
-    font-size: .875rem;
-    color: #fff;
-    text-decoration: none;
-}
-
-.undp-footer__link:hover,
-.undp-footer__link:focus-visible {
-    color: var(--undp-blue-100);
-}
-
-/* Tablet and mobile */
-
-@media (max-width: 1023px) {
-    .undp-header__inner {
-        height: 4.6875rem;
-        padding: 0 1rem;
+@media (max-width: 47.9375em) {
+    .ihub-main {
+        padding-top: var(--undpds-spacing-07);
     }
 
-    .undp-header__logo {
-        margin-right: 1rem;
-    }
-
-    .undp-header__logo img {
-        width: 40px;
-        height: 81px;
-    }
-
-    .undp-hamburger {
-        display: block;
-    }
-
-    .undp-nav-open .undp-mobile-nav {
-        display: block;
-    }
-
-    .undp-nav-open {
-        overflow: hidden;
-    }
-}
-
-@media (max-width: 599px) {
-    .undp-container {
-        padding: 0 1rem;
-    }
-
-    .undp-site-title__region {
-        display: none;
-    }
-
-    .undp-hero {
-        padding: 1.5rem;
-    }
-
-    .undp-hero__title {
-        font-size: 2.25rem;
-    }
-
-    .undp-mobile-nav {
-        padding: 0 1.5rem;
-    }
-
-    .undp-mobile-nav__links {
-        padding-top: 3rem;
-    }
-
-    .undp-footer.nicegui-footer {
-        padding: 2.5rem 1rem 2rem;
-    }
-
-    .undp-footer__top {
-        flex-direction: column;
-        align-items: flex-start;
-        padding-bottom: 2rem;
-    }
-
-    .undp-footer__bottom {
-        flex-direction: column-reverse;
-        align-items: flex-start;
+    .ihub-details {
+        grid-template-columns: 1fr;
+        padding: var(--undpds-spacing-06);
     }
 }
