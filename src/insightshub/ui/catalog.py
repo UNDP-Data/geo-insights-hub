@@ -1,14 +1,16 @@
-from nicegui import ui
-from insightshub.components import (
-    UndpPage,
+from nicegui import app, ui
+from insightshub.ui.tokens import UndpPage, _CSS_PATH, register_undp_assets
+from insightshub.ui.primitives import (
+    # Step 1: Primitives
     PageTitle,
     Heading,
-    UndpTabs,
     CtaButton,
     CtaLink,
     Chip,
     ProgressBar,
     Loader,
+)
+from insightshub.ui.cards import (
     # Step 2: Cards
     ContentCard,
     PagewideFeaturedContentCard,
@@ -17,6 +19,8 @@ from insightshub.components import (
     BioCard,
     ImageRevealCard,
     StatsCard,
+)
+from insightshub.ui.forms import (
     # Step 3: Forms & Filters
     TextInput,
     TextArea,
@@ -26,6 +30,8 @@ from insightshub.components import (
     MultiSelect,
     ExpandSearch,
     FilterSearchBar,
+)
+from insightshub.ui.navigation import (
     # Step 4: Navigation & Page Chrome
     CountrySiteHeader,
     GlobalHeader,
@@ -34,12 +40,17 @@ from insightshub.components import (
     LanguageSwitcher,
     Sidebar,
     Footer,
-    # Step 5 Hero Banners
+    UndpTabs,
+)
+from insightshub.ui.heroes import (
+    # Step 5: Hero Banners
     HeroCardItem,
     PageHero,
     PageHeroCards,
     HomePageHero,
-    # Step 6 Disclosure, Overlays and Editorial
+)
+from insightshub.ui.editorial import (
+    # Step 6: Disclosure, Overlays and Editorial
     DownloadAsset,
     StatItem,
     Accordion,
@@ -50,7 +61,9 @@ from insightshub.components import (
     Blockquote,
     UndpTable,
     Alert,
-    # Step 7 Carousel and galleries
+)
+from insightshub.ui.galleries import (
+    # Step 7: Carousels and Galleries
     CarouselSlide,
     GalleryImage,
     ExpertiseItem,
@@ -60,9 +73,7 @@ from insightshub.components import (
     StatsSlider,
     LightboxGallery,
     ParallaxGallery,
-    OurExpertise
-
-
+    OurExpertise,
 )
 
 
@@ -79,7 +90,7 @@ def preview() -> None:
         # -------------------------------------------------------------------
         # TAB 1: Step 1 Primitives
         # -------------------------------------------------------------------
-        with tabs.add_tab("Step 1: Primitives"):
+        with tabs.add_tab("1. Primitives", active=True):
             with ui.column().classes("w-full gap-8"):
                 with ui.column().classes("gap-2"):
                     Heading("Display Heading", level=2, big=True)
@@ -105,7 +116,7 @@ def preview() -> None:
         # -------------------------------------------------------------------
         # TAB 2: Step 2 Cards
         # -------------------------------------------------------------------
-        with tabs.add_tab("Step 2: Cards"):
+        with tabs.add_tab("2. Cards"):
             with ui.column().classes("w-full gap-8"):
                 PagewideFeaturedContentCard(
                     tag="CRISIS RESPONSE",
@@ -184,9 +195,9 @@ def preview() -> None:
                         )
 
         # -------------------------------------------------------------------
-        # TAB 3: Step 3 Forms & Filters (Active)
+        # TAB 3: Step 3 Forms & Filters
         # -------------------------------------------------------------------
-        with tabs.add_tab("Step 3: Forms & Filters", active=True):
+        with tabs.add_tab("3. Forms"):
             with ui.column().classes("w-full gap-8"):
 
                 # 1. Composite Filter & Search Bar
@@ -257,9 +268,9 @@ def preview() -> None:
                     )
 
         # -------------------------------------------------------------------
-        # TAB 4: Step 4 Navigation & Page Chrome (Active)
+        # TAB 4: Step 4 Navigation & Page Chrome
         # -------------------------------------------------------------------
-        with tabs.add_tab("Step 4: Navigation & Chrome", active=True):
+        with tabs.add_tab("4. Navigation"):
             with ui.column().classes("w-full gap-10"):
                 # 1. Country / Platform Site Header (with live auth resize test)
                 with ui.column().classes("w-full gap-3"):
@@ -288,9 +299,11 @@ def preview() -> None:
                             )
                             if auth_state["logged_in"]:
                                 ui.button(icon="dns", on_click=lambda: ui.notify("Sessions")).props(
-                                    "flat round dense color=secondary")
+                                    "flat round dense color=secondary"
+                                )
                                 ui.button(icon="tune", on_click=lambda: ui.notify("Settings")).props(
-                                    "flat round dense color=secondary")
+                                    "flat round dense color=secondary"
+                                )
                             ui.button(
                                 icon="account_circle",
                                 on_click=lambda: (
@@ -299,7 +312,8 @@ def preview() -> None:
                                     ui.notify("Toggled login state — notice nav items stayed fixed!"),
                                 ),
                             ).props(
-                                f'flat round dense color="{"primary" if auth_state["logged_in"] else "secondary"}"')
+                                f'flat round dense color="{"primary" if auth_state["logged_in"] else "secondary"}"'
+                            )
 
                     render_header_actions()
 
@@ -336,8 +350,6 @@ def preview() -> None:
                 with ui.column().classes("w-full gap-3"):
                     Heading("4. Sidebar Navigation", level=3)
                     with ui.grid(columns="280px 1fr").classes("w-full gap-6 items-start"):
-                        sidebar_detail = ui.label("Selected section: overview").classes(
-                            "p-6 bg-[#f7f7f7] border-t-2 border-black w-full")
                         Sidebar(
                             {
                                 "EXPLORE": [
@@ -353,6 +365,9 @@ def preview() -> None:
                             active_key="overview",
                             on_select=lambda key: sidebar_detail.set_text(f"Selected section: {key}"),
                         )
+                        sidebar_detail = ui.label("Selected section: overview").classes(
+                            "p-6 bg-[#f7f7f7] border-t-2 border-black w-full"
+                        )
 
                 # 5. Footers (Standard Blue & Compact Black)
                 with ui.column().classes("w-full gap-4"):
@@ -367,10 +382,11 @@ def preview() -> None:
                         variant="black",
                         compact=True,
                     )
+
         # -------------------------------------------------------------------
-        # TAB 5: Step 5 Hero Banners (Active)
+        # TAB 5: Step 5 Hero Banners
         # -------------------------------------------------------------------
-        with tabs.add_tab("Step 5: Hero Banners", active=True):
+        with tabs.add_tab("5. Heroes"):
             with ui.column().classes("w-full gap-12"):
                 # 1. Homepage Hero
                 with ui.column().classes("w-full gap-3"):
@@ -451,10 +467,11 @@ def preview() -> None:
                             ),
                         ],
                     )
+
         # -------------------------------------------------------------------
-        # TAB 6: Step 6 Disclosure, Overlays & Editorial (Active)
+        # TAB 6: Step 6 Disclosure, Overlays & Editorial
         # -------------------------------------------------------------------
-        with tabs.add_tab("Step 6: Overlays & Editorial", active=True):
+        with tabs.add_tab("6. Overlays"):
             with ui.column().classes("w-full gap-10"):
                 # 1. Alerts (Info, Success, Warning, Error)
                 with ui.column().classes("w-full gap-3"):
@@ -479,13 +496,24 @@ def preview() -> None:
                 with ui.column().classes("w-full gap-3"):
                     Heading("2. Stats Strip (Multi-Column KPI Band)", level=3)
                     stats_band = Stats([
-                        StatItem("170+", "Countries & Territories",
-                                 "Delivering country-owned digital and policy solutions.", accent="blue"),
-                        StatItem("48", "Analytical Notebooks",
-                                 "Reproducible Python modules spanning climate, poverty, and crisis.",
-                                 accent="green"),
-                        StatItem("< 90s", "Workspace Provisioning",
-                                 "On-demand cloud execution with zero local setup.", accent="red"),
+                        StatItem(
+                            "170+",
+                            "Countries & Territories",
+                            "Delivering country-owned digital and policy solutions.",
+                            accent="blue",
+                        ),
+                        StatItem(
+                            "48",
+                            "Analytical Notebooks",
+                            "Reproducible Python modules spanning climate, poverty, and crisis.",
+                            accent="green",
+                        ),
+                        StatItem(
+                            "< 90s",
+                            "Workspace Provisioning",
+                            "On-demand cloud execution with zero local setup.",
+                            accent="red",
+                        ),
                     ])
                     with ui.row():
                         CtaButton(
@@ -511,8 +539,11 @@ def preview() -> None:
                     )
                     with acc.add_item("Interactive Workspace Controls"):
                         with ui.row().classes("items-center gap-4 pt-2"):
-                            CtaButton("Pull Latest Git Changes", small=True,
-                                      on_click=lambda: ui.notify("Repository synced!"))
+                            CtaButton(
+                                "Pull Latest Git Changes",
+                                small=True,
+                                on_click=lambda: ui.notify("Repository synced!"),
+                            )
                             Chip("Branch: main")
 
                 # 4. Modals & DownloadModal
@@ -525,32 +556,65 @@ def preview() -> None:
                     )
                     with info_modal.body:
                         ui.label("Select compute resources for your Marimo editing session:")
-                        RadioGroup("CPU / MEMORY TIER",
-                                   ["Standard (2 vCPU · 4 GB)", "High-Memory (4 vCPU · 16 GB)"],
-                                   value="Standard (2 vCPU · 4 GB)", inline=False)
+                        RadioGroup(
+                            "CPU / MEMORY TIER",
+                            ["Standard (2 vCPU · 4 GB)", "High-Memory (4 vCPU · 16 GB)"],
+                            value="Standard (2 vCPU · 4 GB)",
+                            inline=False,
+                        )
                     with info_modal.footer:
-                        CtaButton("CANCEL", variant="secondary", small=True, arrow=False,
-                                  on_click=info_modal.close)
-                        CtaButton("START POD", variant="primary", small=True,
-                                  on_click=lambda: (info_modal.close(), ui.notify("Spawning session...")))
+                        CtaButton(
+                            "CANCEL",
+                            variant="secondary",
+                            small=True,
+                            arrow=False,
+                            on_click=info_modal.close,
+                        )
+                        CtaButton(
+                            "START POD",
+                            variant="primary",
+                            small=True,
+                            on_click=lambda: (info_modal.close(), ui.notify("Spawning session...")),
+                        )
 
                     dl_modal = DownloadModal(
                         "RAPIDA Post-Disaster Exposure Package",
                         description="Download the standardized situation brief and spatial exposure layers generated for the current event.",
                         assets=[
-                            DownloadAsset("Executive One-Pager Brief", "PDF", "2.4 MB",
-                                          on_download=lambda: ui.notify("Downloading PDF...")),
-                            DownloadAsset("Admin-2 Exposure Statistics", "CSV", "410 KB",
-                                          on_download=lambda: ui.notify("Downloading CSV...")),
-                            DownloadAsset("Vector Hazard & Exposure Layers", "GPKG", "14.8 MB",
-                                          on_download=lambda: ui.notify("Downloading GPKG...")),
+                            DownloadAsset(
+                                "Executive One-Pager Brief",
+                                "PDF",
+                                "2.4 MB",
+                                on_download=lambda: ui.notify("Downloading PDF..."),
+                            ),
+                            DownloadAsset(
+                                "Admin-2 Exposure Statistics",
+                                "CSV",
+                                "410 KB",
+                                on_download=lambda: ui.notify("Downloading CSV..."),
+                            ),
+                            DownloadAsset(
+                                "Vector Hazard & Exposure Layers",
+                                "GPKG",
+                                "14.8 MB",
+                                on_download=lambda: ui.notify("Downloading GPKG..."),
+                            ),
                         ],
                     )
 
                     with ui.row().classes("gap-4"):
-                        CtaButton("Open Configuration Modal", variant="secondary", arrow=False,
-                                  on_click=info_modal.open)
-                        CtaButton("Open Download Modal", variant="primary", arrow=True, on_click=dl_modal.open)
+                        CtaButton(
+                            "Open Configuration Modal",
+                            variant="secondary",
+                            arrow=False,
+                            on_click=info_modal.open,
+                        )
+                        CtaButton(
+                            "Open Download Modal",
+                            variant="primary",
+                            arrow=True,
+                            on_click=dl_modal.open,
+                        )
 
                 # 5. Editorial: AuthorSummary & Blockquote
                 with ui.column().classes("w-full gap-4"):
@@ -580,21 +644,42 @@ def preview() -> None:
                             ("status", "Status"),
                         ],
                         rows=[
-                            {"id": 1, "notebook": "RAPIDA One-Pager", "domain": "Crisis Response",
-                             "region": "Global", "status": "Published"},
-                            {"id": 2, "notebook": "Geo CareAtlas", "domain": "Gender & Care",
-                             "region": "Africa / LAC", "status": "Published"},
-                            {"id": 3, "notebook": "Crop Yield & Heat Stress", "domain": "Climate Modeling",
-                             "region": "Asia-Pacific", "status": "Published"},
-                            {"id": 4, "notebook": "Subnational MPI Explorer", "domain": "Poverty & Inequality",
-                             "region": "Global", "status": "Beta"},
+                            {
+                                "id": 1,
+                                "notebook": "RAPIDA One-Pager",
+                                "domain": "Crisis Response",
+                                "region": "Global",
+                                "status": "Published",
+                            },
+                            {
+                                "id": 2,
+                                "notebook": "Geo CareAtlas",
+                                "domain": "Gender & Care",
+                                "region": "Africa / LAC",
+                                "status": "Published",
+                            },
+                            {
+                                "id": 3,
+                                "notebook": "Crop Yield & Heat Stress",
+                                "domain": "Climate Modeling",
+                                "region": "Asia-Pacific",
+                                "status": "Published",
+                            },
+                            {
+                                "id": 4,
+                                "notebook": "Subnational MPI Explorer",
+                                "domain": "Poverty & Inequality",
+                                "region": "Global",
+                                "status": "Beta",
+                            },
                         ],
                         on_row_click=lambda row: ui.notify(f"Selected row: {row['notebook']}"),
                     )
+
         # -------------------------------------------------------------------
-        # TAB 7: Step 7 Carousels & Galleries (Active)
+        # TAB 7: Step 7 Carousels & Galleries
         # -------------------------------------------------------------------
-        with tabs.add_tab("Step 7: Carousels & Galleries", active=True):
+        with tabs.add_tab("7. Carousels"):
             with ui.column().classes("w-full gap-12"):
                 # 1. Our Expertise Interactive Showcase
                 with ui.column().classes("w-full gap-3"):
@@ -669,14 +754,30 @@ def preview() -> None:
                 StatsSlider(
                     heading="3. StatsSlider (Horizontal KPI Slider)",
                     items=[
-                        StatItem("170+", "Countries & Territories", "Active country office deployments.",
-                                 accent="blue"),
-                        StatItem("48", "Published Modules", "Peer-reviewed analytical notebooks.",
-                                 accent="green"),
-                        StatItem("12M", "Hectares Mapped", "Essential life support areas prioritized.",
-                                 accent="red"),
-                        StatItem("99.9%", "Reproducible Runs",
-                                 "Version-controlled Git + container environments.", accent="yellow"),
+                        StatItem(
+                            "170+",
+                            "Countries & Territories",
+                            "Active country office deployments.",
+                            accent="blue",
+                        ),
+                        StatItem(
+                            "48",
+                            "Published Modules",
+                            "Peer-reviewed analytical notebooks.",
+                            accent="green",
+                        ),
+                        StatItem(
+                            "12M",
+                            "Hectares Mapped",
+                            "Essential life support areas prioritized.",
+                            accent="red",
+                        ),
+                        StatItem(
+                            "99.9%",
+                            "Reproducible Runs",
+                            "Version-controlled Git + container environments.",
+                            accent="yellow",
+                        ),
                     ],
                 )
 
@@ -777,5 +878,9 @@ def preview() -> None:
                             ),
                         ],
                     )
+
+
 if __name__ in {"__main__", "__mp_main__"}:
-    ui.run(title="UNDP Components Showcase", reload=True)
+    app.add_static_files("/static", _CSS_PATH.parent)
+    register_undp_assets()
+    ui.run(title="UNDP Components Showcase", reload=True, show=False)
