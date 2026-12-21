@@ -16,7 +16,7 @@ RUN --mount=type=cache,target=/root/.cache/rattler \
 ARG RAPIDA_REV=main
 # 2.a install RAPIDA
 RUN --mount=type=cache,target=/root/.cache/rattler \
-    pixi add "numpy>2" "gdal>=3.12.0" pyproj libgdal-netcdf osmium-tool "setuptools<81" && \
+    pixi add "numpy>2" "gdal>=3.12.0" rasterio pyogrio pyproj shapely geopandas libgdal-netcdf osmium-tool "setuptools<81" && \
     pixi add --pypi rapida --git https://github.com/UNDP-Data/rapida.git --rev ${RAPIDA_REV}
 
 
